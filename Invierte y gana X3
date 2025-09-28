@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Inversiones 3x</title>
+<style>
+  :root{
+    --red:#C40000;       /* principal */
+    --orange:#FF7A00;    /* acentos */
+    --white:#ffffff;
+    --card:#fff7f6;
+    --muted:#666;
+    --shadow: 0 8px 24px rgba(196,0,0,0.08);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:var(--white);color:#111;overflow:hidden}
+  /* fixed header */
+  header{position:fixed;top:0;left:0;right:0;height:56px;background:var(--white);display:flex;align-items:center;justify-content:center;border-bottom:1px solid #fde0de;z-index:80}
+  header .brand{font-weight:900;color:var(--red);font-size:1rem;letter-spacing:0.06em}
+  /* app shell */
+  .app-shell{position:fixed;top:60px;bottom:76px;left:0;right:0;overflow:hidden}
+  .panel{height:100%;overflow:auto;padding:18px;display:none;-webkit-overflow-scrolling:touch}
+  .panel.active{display:block}
+  /* dashboard title */
+  .dash-title{font-size:1.25rem;font-weight:900;color:var(--red);text-align:center;margin:6px 0 10px 0;letter-spacing:0.04em}
+  /* ticker (single-item carousel) */
+  .ticker-wrap{width:100%;overflow:hidden;margin:6px 0 12px 0;display:flex;justify-content:center}
+  .ticker-box{min-width:320px;max-width:980px;border-radius:10px;padding:10px 14px;background:linear-gradient(180deg,var(--card),#fff);border:1px solid #fee6e6;box-shadow:0 6px 16px rgba(0,0,0,0.04);text-align:center}
+  .ticker-text{font-weight:700;color:var(--red);font-size:0.98rem}
+  /* cards */
+  .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+  .profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .profile-field{color:var(--muted);font-size:0.92rem}
+  .profile-value{font-weight:800;color:#2d2d2d}
+  .balance .amount{font-size:1.6rem;font-weight:900;color:var(--red)}
+  .badge{display:inline-block;padding:6px 10px;background:rgba(255,122,0,0.12);color:var(--orange);border-radius:999px;font-weight:700}
+  .history-table{width:100%;border-collapse:collapse;font-size:0.95rem}
+  .history-table th, .history-table td{padding:8px;border:1px solid #feeaea;text-align:left}
+  .form-row{margin-bottom:10px}
+  input, select{width:100%;padding:10px;border-radius:8px;border:1px solid #f1d6d6;background:#fff;font-size:0.95rem}
+  input[type="file"]{padding:6px}
+  button.primary{background:var(--red);color:var(--white);border:none;padding:10px;border-radius:8px;cursor:pointer;font-weight:700}
+  button.ghost{background:transparent;border:2px solid #f6cfcf;padding:9px;border-radius:8px;cursor:pointer;color:var(--red)}
+  .hint{font-size:0.88rem;color:var(--muted);margin-top:8px}
+  .error{color:#b00020;font-size:0.9rem;margin-top:6px}
+  /* bottom nav */
+  .bottom-nav{position:fixed;left:12px;right:12px;bottom:12px;height:56px;border-radius:12px;background:linear-gradient(180deg,var(--red),#b30000);display:flex;align-items:center;justify-content:space-around;box-shadow:0 10px 30px rgba(195,0,0,0.12);z-index:90}
+  .nav-btn{background:none;border:none;color:var(--white);font-size:16px;cursor:pointer;padding:8px 10px;border-radius:8px}
+  .muted{color:var(--muted)}
+  @media (max-width:520px){ .profile-grid{grid-template-columns:1fr} header .brand{font-size:0.95rem} .ticker-box{padding:8px} }
+  body, .panel {overflow-x:hidden}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">INVERSIONES 3X</div>
+  </header>
+
+  <div class="app-shell">
+
+    <!-- LAUNCH -->
+    <section id="panel-launch" class="panel active" aria-label="Pantalla inicial">
+      <div style="max-width:420px;margin:28px auto;">
+        <div class="card" style="text-align:center">
+          <h2 style="margin:6px 0 12px 0;font-size:1.2rem;color:var(--red);font-weight:900">BIENVENIDO</h2>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+            <button class="primary" id="btn-go-login" style="min-width:160px">INICIAR SESIÓN</button>
+            <button class="ghost" id="btn-go-register" style="min-width:160px">REGISTRARSE</button>
+          </div>
+          <div class="hint" style="margin-top:12px">Al registrarte o iniciar sesión serás dirigido directamente al panel principal.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTH -->
+    <section id="panel-auth" class="panel" aria-label="Autenticación">
+      <div style="max-width:720px;margin:6px auto">
+        <div class="card" id="register-card">
+          <h3 style="margin:0 0 8px 0;color:var(--red);font-weight:800">CREAR CUENTA</h3>
+          <div id="reg-error" class="error" style="display:none"></div>
+          <div class="form-row"><input id="reg-username" type="text" placeholder="Nombre de usuario"></div>
+          <div class="form-row"><input id="reg-pin" type="password" placeholder="PIN" maxlength="4" inputmode="numeric"></div>
+          <div class="form-row"><input id="reg-email" type="email" placeholder="Correo electrónico"></div>
+          <div class="form-row"><input id="reg-cedula" type="text" placeholder="Cédula"></div>
+          <div class="form-row">
+            <select id="reg-entidad">
+              <option value="Nequi">Nequi</option>
+              <option value="Bancolombia">Bancolombia</option>
+              <option value="Daviplata">Daviplata</option>
+              <option value="Transfiya">Transfiya</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:10px">
+            <button class="primary" id="reg-submit">REGISTRARSE</button>
+            <button class="ghost" id="goto-login">IR A INICIAR SESIÓN</button>
+          </div>
+
+          <div id="remember-choice" style="display:none;margin-top:12px;padding:10px;border-radius:8px;background:#fff;border:1px solid #f6d6d6">
+            <div style="margin-bottom:8px">¿Recordar sesión en este dispositivo?</div>
+            <div style="display:flex;gap:10px">
+              <button class="primary" id="remember-yes">SÍ, RECORDAR</button>
+              <button class="ghost" id="remember-no">NO</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="login-card" style="margin-top:12px">
+          <h3 style="margin:0 0 8px 0;color:var(--red);font-weight:800">INICIAR SESIÓN</h3>
+          <div id="login-error" class="error" style="display:none"></div>
+          <div class="form-row"><input id="login-username" type="text" placeholder="Nombre de usuario"></div>
+          <div class="form-row"><input id="login-pin" type="password" maxlength="4" placeholder="PIN" inputmode="numeric"></div>
+          <div style="display:flex;gap:10px">
+            <button class="primary" id="login-submit">ENTRAR</button>
+            <button class="ghost" id="goto-register">CREAR CUENTA</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="panel-home" class="panel" aria-label="Dashboard">
+      <div style="max-width:980px;margin:6px auto">
+        <div class="dash-title">INVIERTE Y GANA X3</div>
+
+        <!-- ticker under title (single item rotates) -->
+        <div class="ticker-wrap"><div class="ticker-box"><div id="tickerText" class="ticker-text">—</div></div></div>
+
+        <!-- profile -->
+        <div class="card balance">
+          <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <div style="flex:1;min-width:180px">
+              <div style="color:var(--muted);font-size:0.95rem">Usuario</div>
+              <div id="home-username" style="font-weight:900;font-size:1.05rem">—</div>
+            </div>
+            <div style="flex:1;min-width:180px;text-align:right">
+              <div style="color:var(--muted)">Saldo disponible</div>
+              <div class="amount" id="home-saldo">$0</div>
+              <div style="margin-top:8px"><span class="badge" id="home-puntaje">Puntaje 0</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0;color:var(--red);font-weight:800">INFORMACIÓN DE PERFIL</h4>
+          <div class="profile-grid">
+            <div><div class="profile-field">Correo</div><div class="profile-value" id="home-correo">—</div></div>
+            <div><div class="profile-field">Cédula</div><div class="profile-value" id="home-cedula">—</div></div>
+            <div><div class="profile-field">Entidad bancaria</div><div class="profile-value" id="home-entidad">—</div></div>
+            <div><div class="profile-field">Beneficios</div><div class="profile-value" id="home-beneficios">—</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0;color:var(--red);font-weight:800">RESUMEN</h4>
+          <table class="history-table" style="width:100%">
+            <tbody>
+              <tr><th style="width:40%">Total invertido</th><td id="home-total-inv">$0</td></tr>
+              <tr><th>Total ganado</th><td id="home-total-gan">$0</td></tr>
+              <tr><th>Total retirado</th><td id="home-total-ret">$0</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0;color:var(--red);font-weight:800">HISTORIAL DE INVERSIONES</h4>
+          <table class="history-table" id="table-invests">
+            <thead><tr><th>Fecha</th><th>Monto</th><th>Recibo</th></tr></thead>
+            <tbody id="tbody-invests"><tr><td colspan="3" class="muted">Sin inversiones</td></tr></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0;color:var(--red);font-weight:800">HISTORIAL DE RETIROS</h4>
+          <table class="history-table" id="table-withdraws">
+            <thead><tr><th>Fecha</th><th>Monto</th><th>Entidad</th></tr></thead>
+            <tbody id="tbody-withdraws"><tr><td colspan="3" class="muted">Sin retiros</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVEST -->
+    <section id="panel-invest" class="panel" aria-label="Invertir">
+      <div style="max-width:720px;margin:6px auto">
+        <div class="card">
+          <h3 style="margin:0 0 10px 0;color:var(--red);font-weight:800">INVERTIR</h3>
+
+          <div style="margin-bottom:12px">
+            <div style="font-size:0.95rem;color:var(--muted)">Envía tu pago al Nequi:</div>
+            <div style="margin-top:8px;padding:12px;border-radius:10px;background:#fff0f0;border:2px solid #f5caca;text-align:center">
+              <div style="font-weight:900;color:var(--red);font-size:1.1rem">314 682 4964</div>
+              <div class="hint">Número Nequi - copia el número y realiza el pago</div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label class="hint">Selecciona monto</label>
+            <select id="invest-amount">
+              <option value="50000">$50.000</option>
+              <option value="100000">$100.000</option>
+              <option value="200000">$200.000</option>
+              <option value="500000">$500.000</option>
+              <option value="1000000">$1.000.000</option>
+              <option value="2000000">$2.000.000</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label class="hint">Adjunta recibo de la transacción</label>
+            <input id="invest-receipt" type="file" accept="image/*,application/pdf">
+          </div>
+
+          <div style="display:flex;gap:10px">
+            <button class="primary" id="btn-create-invest">REGISTRAR INVERSIÓN</button>
+            <button class="ghost" id="btn-sim">SIMULAR</button>
+          </div>
+
+          <div class="hint" style="margin-top:8px">La ganancia (3x) se sumará al saldo solamente después de que adjuntes el recibo. Los fondos estarán habilitados para retiro desde el día siguiente a la inversión.</div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0;color:var(--red);font-weight:800">HISTORIAL DE INVERSIONES</h4>
+          <table class="history-table" id="invest-history-table">
+            <thead><tr><th>Fecha</th><th>Monto</th><th>Estado</th></tr></thead>
+            <tbody id="invest-history-body"><tr><td colspan="3" class="muted">Sin inversiones</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- WITHDRAW -->
+    <section id="panel-withdraw" class="panel" aria-label="Retirar">
+      <div style="max-width:720px;margin:6px auto">
+        <div class="card">
+          <h3 style="margin:0 0 10px 0;color:var(--red);font-weight:800">RETIRAR</h3>
+          <div class="form-row">
+            <label class="hint">Entidad</label>
+            <select id="withdraw-entity"><option>Nequi</option><option>Bancolombia</option><option>Daviplata</option><option>Transfiya</option></select>
+          </div>
+
+          <div class="form-row">
+            <label class="hint">Monto a retirar</label>
+            <input id="withdraw-amount" type="number" placeholder="Digite monto" inputmode="numeric">
+          </div>
+
+          <div class="form-row" id="quick-amounts"></div>
+
+          <div style="display:flex;gap:10px">
+            <button class="primary" id="btn-withdraw">RETIRAR</button>
+            <button class="ghost" id="btn-calc">CALCULAR</button>
+          </div>
+
+          <div class="hint" id="withdraw-stats" style="margin-top:10px">
+            Disponible ahora: <strong id="stat-available">$0</strong> • Pendiente hasta mañana: <strong id="stat-pending">$0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 style="margin:0 0 8px 0;color:var(--red);font-weight:800">HISTORIAL DE RETIROS</h4>
+          <table class="history-table"><thead><tr><th>Fecha</th><th>Monto</th><th>Entidad</th></tr></thead>
+            <tbody id="withdraw-history-body"><tr><td colspan="3" class="muted">Sin retiros</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section id="panel-account" class="panel" aria-label="Cuenta">
+      <div style="max-width:720px;margin:6px auto">
+        <div class="card">
+          <h3 style="margin:0 0 10px 0;color:var(--red);font-weight:800">CUENTA</h3>
+          <div class="form-row"><div class="muted">Usuario</div><div id="acc-username" style="font-weight:800"></div></div>
+          <div class="form-row"><div class="muted">Correo</div><div id="acc-email"></div></div>
+          <div class="form-row"><div class="muted">Cédula</div><div id="acc-cedula"></div></div>
+          <div class="form-row"><label class="muted">Cambiar PIN</label><input id="acc-new-pin" maxlength="4" placeholder="Nuevo PIN"></div>
+          <div style="display:flex;gap:8px"><button class="primary" id="acc-save">GUARDAR</button><button class="ghost" id="acc-logout">CERRAR SESIÓN</button></div>
+          <div id="acc-msg" class="hint"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- bottom nav (hidden until login) -->
+  <div class="bottom-nav" id="bottomNav" style="display:none">
+    <button class="nav-btn" data-panel="panel-home">INICIO</button>
+    <button class="nav-btn" data-panel="panel-invest">INVERTIR</button>
+    <button class="nav-btn" data-panel="panel-withdraw">RETIRAR</button>
+    <button class="nav-btn" data-panel="panel-account">CUENTA</button>
+  </div>
+
+<script>
+// --- storage helpers
+const LS_USERS = 'inv3x_users_v4';
+const LS_REM = 'inv3x_rem_v4';
+function getUsers(){ try{const s=localStorage.getItem(LS_USERS); return s?JSON.parse(s):[] }catch(e){return[]} }
+function saveUsers(u){ localStorage.setItem(LS_USERS, JSON.stringify(u)); }
+function findUser(username){ return getUsers().find(x=>x.username===username); }
+function addUser(user){ const arr=getUsers(); arr.push(user); saveUsers(arr); }
+function updateUserStored(username, fn){ const arr=getUsers(); const i=arr.findIndex(u=>u.username===username); if(i<0) return false; arr[i]=fn(arr[i])||arr[i]; saveUsers(arr); return true; }
+
+// --- panels
+const panels = Array.from(document.querySelectorAll('.panel'));
+function showPanel(id){
+  panels.forEach(p=>p.classList.remove('active'));
+  const el = document.getElementById(id);
+  if(el) el.classList.add('active');
+  refreshUI();
+}
+document.getElementById('btn-go-login').addEventListener('click', ()=> showPanel('panel-auth') );
+document.getElementById('btn-go-register').addEventListener('click', ()=> showPanel('panel-auth') );
+
+// nav buttons
+document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', ()=> {
+  const p = b.dataset.panel;
+  if(p==='panel-home' && !currentUser){ showPanel('panel-auth'); return; }
+  showPanel(p);
+}));
+
+// --- ticker (single item rotates)
+const NAMES = ["Carlos","María","Juan","Sofía","Andrés","Valentina","Luis","Camila","Felipe","Daniela","Pedro","Laura","Julián","Paula","Mateo"];
+const ENTS = ["Nequi","Bancolombia","Daviplata","Transfiya"];
+let usedNames = [];
+let tickerIndex = 0;
+let tickerItems = [];
+
+function genTickerEntry(){
+  if(usedNames.length === NAMES.length) usedNames = [];
+  let name;
+  do { name = NAMES[Math.floor(Math.random()*NAMES.length)]; } while(usedNames.includes(name));
+  usedNames.push(name);
+  const monto = (Math.floor(Math.random()*20)+1)*50000;
+  const d = new Date(); d.setMinutes(d.getMinutes() - Math.floor(Math.random()*60));
+  const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0'), ss = String(d.getSeconds()).padStart(2,'0');
+  const hora = `${hh}:${mm}:${ss}`;
+  const ent = ENTS[Math.floor(Math.random()*ENTS.length)];
+  return { text: `${name} retiró $${monto.toLocaleString()} a las ${hora} por ${ent}`, name, monto, hora, ent };
+}
+
+function buildTickerItems(){
+  tickerItems = [];
+  for(let i=0;i<12;i++) tickerItems.push(genTickerEntry());
+  tickerIndex = 0;
+  showTickerCurrent();
+}
+function showTickerCurrent(){
+  const el = document.getElementById('tickerText');
+  if(!tickerItems.length){ el.textContent='—'; return; }
+  const item = tickerItems[tickerIndex % tickerItems.length];
+  el.textContent = item.text;
+  tickerIndex++;
+}
+buildTickerItems();
+setInterval(()=>{ showTickerCurrent(); }, 6000); // cambia cada 6s
+setInterval(buildTickerItems, 15000); // regen to avoid repeats
+
+// --- auth
+let currentUser = null;
+const regSubmit = document.getElementById('reg-submit');
+const regError = document.getElementById('reg-error');
+
+regSubmit.addEventListener('click', ()=>{
+  regError.style.display='none'; regError.textContent='';
+  const username = (document.getElementById('reg-username').value||'').trim();
+  const pin = (document.getElementById('reg-pin').value||'').trim();
+  const email = (document.getElementById('reg-email').value||'').trim();
+  const cedula = (document.getElementById('reg-cedula').value||'').trim();
+  const entidad = document.getElementById('reg-entidad').value;
+
+  if(!username || !pin || !email || !cedula){ regError.style.display='block'; regError.textContent='Complete todos los campos.'; return; }
+  if(!/^\d{4}$/.test(pin)){ regError.style.display='block'; regError.textContent='El PIN debe contener 4 números.'; return; }
+  if(findUser(username)){ regError.style.display='block'; regError.textContent='Usuario ya existe.'; return; }
+
+  const u = { username, pin, email, cedula, entidad, saldo:0, totalInvertido:0, totalGanado:0, puntaje:0,
+              history:{invests:[],withdraws:[]}, withdrawAvailability:[] /* {amount, availableFromISO} */ };
+  addUser(u);
+
+  window._pendingUser = username;
+  document.getElementById('remember-choice').style.display = 'block';
+});
+
+document.getElementById('remember-yes').addEventListener('click', ()=>{
+  if(window._pendingUser) localStorage.setItem(LS_REM, window._pendingUser);
+  window._pendingUser = null;
+  document.getElementById('remember-choice').style.display='none';
+  const who = localStorage.getItem(LS_REM) || getUsers().slice(-1)[0]?.username;
+  if(who) performLoginRedirect(who);
+});
+document.getElementById('remember-no').addEventListener('click', ()=>{
+  window._pendingUser = null; document.getElementById('remember-choice').style.display='none';
+  const who = getUsers().slice(-1)[0]?.username;
+  if(who) performLoginRedirect(who);
+});
+
+const loginSubmit = document.getElementById('login-submit');
+const loginError = document.getElementById('login-error');
+loginSubmit.addEventListener('click', ()=>{
+  loginError.style.display='none'; loginError.textContent='';
+  const username = (document.getElementById('login-username').value||'').trim();
+  const pin = (document.getElementById('login-pin').value||'').trim();
+  if(!username || !pin){ loginError.style.display='block'; loginError.textContent='Complete usuario y PIN.'; return; }
+  const f = findUser(username);
+  if(!f || f.pin !== pin){ loginError.style.display='block'; loginError.textContent='Usuario o PIN incorrecto.'; return; }
+  performLoginRedirect(username);
+});
+
+(function autoRemember(){ const r=localStorage.getItem(LS_REM); if(r && findUser(r)) performLoginRedirect(r); })();
+
+function performLoginRedirect(username){
+  const u = findUser(username); if(!u) return;
+  currentUser = JSON.parse(JSON.stringify(u));
+  document.getElementById('bottomNav').style.display='flex';
+  showPanel('panel-home');
+  refreshUI();
+}
+
+// --- Refresh UI / tables
+function refreshUI(){
+  if(!currentUser){
+    ['home-username','home-email','home-cedula','home-entidad','home-beneficios'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent='—'; });
+    document.getElementById('home-saldo').textContent = '$0';
+    document.getElementById('home-puntaje').textContent = 'Puntaje 0';
+    document.getElementById('home-total-inv').textContent='$0';
+    document.getElementById('home-total-gan').textContent='$0';
+    document.getElementById('home-total-ret').textContent='$0';
+    document.getElementById('tbody-invests').innerHTML = '<tr><td colspan="3" class="muted">Sin inversiones</td></tr>';
+    document.getElementById('tbody-withdraws').innerHTML = '<tr><td colspan="3" class="muted">Sin retiros</td></tr>';
+    document.getElementById('invest-history-body').innerHTML = '<tr><td colspan="3" class="muted">Sin inversiones</td></tr>';
+    document.getElementById('withdraw-history-body').innerHTML = '<tr><td colspan="3" class="muted">Sin retiros</td></tr>';
+    document.getElementById('stat-available').textContent='$0';
+    document.getElementById('stat-pending').textContent='$0';
+    document.getElementById('quick-amounts').innerHTML='';
+    document.getElementById('acc-username').textContent='';
+    document.getElementById('acc-email').textContent='';
+    document.getElementById('acc-cedula').textContent='';
+    return;
+  }
+
+  document.getElementById('home-username').textContent = currentUser.username;
+  document.getElementById('home-email').textContent = currentUser.email;
+  document.getElementById('home-cedula').textContent = currentUser.cedula;
+  document.getElementById('home-entidad').textContent = currentUser.entidad;
+  document.getElementById('home-saldo').textContent = '$' + (currentUser.saldo||0).toLocaleString();
+  document.getElementById('home-puntaje').textContent = 'Puntaje ' + (currentUser.puntaje||0);
+  document.getElementById('home-beneficios').textContent = (currentUser.puntaje>=100)?'Bono disponible':'Sin bono';
+  document.getElementById('home-total-inv').textContent = '$' + (currentUser.totalInvertido||0).toLocaleString();
+  document.getElementById('home-total-gan').textContent = '$' + (currentUser.totalGanado||0).toLocaleString();
+
+  // invests table
+  const tbInv = document.getElementById('tbody-invests'); tbInv.innerHTML='';
+  if(currentUser.history.invests && currentUser.history.invests.length){
+    currentUser.history.invests.slice().reverse().forEach(it=>{
+      const tr = document.createElement('tr');
+      const receiptLabel = it.receiptName ? `<a href="${it.receiptData}" target="_blank">Ver recibo</a>` : (it.status==='pending' ? 'Pendiente' : '—');
+      tr.innerHTML = `<td>${it.date}</td><td>$${Number(it.amount).toLocaleString()}</td><td>${receiptLabel}</td>`;
+      tbInv.appendChild(tr);
+    });
+  } else tbInv.innerHTML = '<tr><td colspan="3" class="muted">Sin inversiones</td></tr>';
+
+  // invest-history-body
+  const ih = document.getElementById('invest-history-body'); ih.innerHTML='';
+  if(currentUser.history.invests && currentUser.history.invests.length){
+    currentUser.history.invests.slice().reverse().forEach(it=>{
+      const st = it.status === 'paid' ? 'Completada' : (it.status==='pending' ? 'Pendiente (recibo)' : 'Pendiente');
+      const tr = document.createElement('tr'); tr.innerHTML = `<td>${it.date}</td><td>$${Number(it.amount).toLocaleString()}</td><td>${st}</td>`; ih.appendChild(tr);
+    });
+  } else ih.innerHTML = '<tr><td colspan="3" class="muted">Sin inversiones</td></tr>';
+
+  // withdraws tables
+  const tbW = document.getElementById('tbody-withdraws'); tbW.innerHTML='';
+  if(currentUser.history.withdraws && currentUser.history.withdraws.length){
+    currentUser.history.withdraws.slice().reverse().forEach(it=>{
+      const tr = document.createElement('tr'); tr.innerHTML = `<td>${it.date}</td><td>$${Number(it.amount).toLocaleString()}</td><td>${it.entidad||'-'}</td>`; tbW.appendChild(tr);
+    });
+  } else tbW.innerHTML = '<tr><td colspan="3" class="muted">Sin retiros</td></tr>';
+  const wh = document.getElementById('withdraw-history-body'); wh.innerHTML = '';
+  if(currentUser.history.withdraws && currentUser.history.withdraws.length){
+    currentUser.history.withdraws.slice().reverse().forEach(it=>{
+      const tr = document.createElement('tr'); tr.innerHTML = `<td>${it.date}</td><td>$${Number(it.amount).toLocaleString()}</td><td>${it.entidad||'-'}</td>`; wh.appendChild(tr);
+    });
+  } else wh.innerHTML = '<tr><td colspan="3" class="muted">Sin retiros</td></tr>';
+
+  // withdraw availability: compute available now vs pending
+  const now = new Date();
+  let available = 0, pending = 0;
+  (currentUser.withdrawAvailability || []).forEach(item=>{
+    const avail = new Date(item.availableFromISO);
+    if(avail <= now) available += Number(item.amount||0); else pending += Number(item.amount||0);
+  });
+  document.getElementById('stat-available').textContent = '$' + available.toLocaleString();
+  document.getElementById('stat-pending').textContent = '$' + pending.toLocaleString();
+  buildQuickButtons(available);
+
+  // account
+  document.getElementById('acc-username').textContent = currentUser.username;
+  document.getElementById('acc-email').textContent = currentUser.email;
+  document.getElementById('acc-cedula').textContent = currentUser.cedula;
+}
+
+// quick withdraw buttons
+function buildQuickButtons(saldo){
+  const c = document.getElementById('quick-amounts'); c.innerHTML='';
+  if(!saldo || saldo<=0){ c.innerHTML = '<div class="muted">Sin saldo disponible para retirar ahora</div>'; return; }
+  [0.1,0.25,0.5,1].forEach(p=>{
+    let amt = Math.round((saldo*p)/50000)*50000;
+    if(amt<=0) return;
+    const b = document.createElement('button'); b.className='ghost'; b.textContent = '$' + amt.toLocaleString();
+    b.addEventListener('click', ()=> document.getElementById('withdraw-amount').value = amt );
+    c.appendChild(b);
+  });
+}
+
+// --- Create investment: registers a pending investment; user must attach receipt to complete
+document.getElementById('btn-create-invest').addEventListener('click', ()=>{
+  if(!currentUser){ showPanel('panel-auth'); return; }
+  const amount = Number(document.getElementById('invest-amount').value||0);
+  if(!amount || amount<=0) return;
+  const date = new Date().toLocaleString();
+  const invest = { amount, date, status:'pending', receiptName:null, receiptData:null, availableFromISO: null };
+  currentUser.history.invests = currentUser.history.invests || [];
+  currentUser.history.invests.push(invest);
+  // persist
+  updateUserStored(currentUser.username, ()=>currentUser);
+  refreshUI();
+  // instruct user to attach receipt input (no modal). We'll auto-handle a file if already selected.
+  // If user already selected a file in input, process it:
+  const fileInput = document.getElementById('invest-receipt');
+  if(fileInput.files && fileInput.files[0]){
+    processReceiptForLatestInvest(fileInput.files[0]);
+  } else {
+    // scroll or focus to file input to encourage attaching receipt
+    showPanel('panel-invest');
+    document.getElementById('invest-receipt').focus();
+  }
+});
+
+// handle file input change: attach to the latest pending investment
+document.getElementById('invest-receipt').addEventListener('change', (e)=>{
+  const f = e.target.files && e.target.files[0];
+  if(f) processReceiptForLatestInvest(f);
+});
+
+function processReceiptForLatestInvest(file){
+  if(!currentUser) return;
+  // find last pending invest
+  const invs = currentUser.history.invests || [];
+  const pending = [...invs].reverse().find(i=>i.status==='pending');
+  if(!pending){ alertSmall('No hay inversión pendiente para adjuntar recibo.'); return; }
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    pending.receiptData = ev.target.result; // data URL
+    pending.receiptName = file.name;
+    pending.status = 'paid';
+    // gain = amount * 3 (we treat as "ganancia")
+    const gain = pending.amount * 3;
+    // add to saldo immediately
+    currentUser.saldo = (currentUser.saldo||0) + gain;
+    currentUser.totalInvertido = (currentUser.totalInvertido||0) + pending.amount;
+    currentUser.totalGanado = (currentUser.totalGanado||0) + gain;
+    // schedule availability for withdrawal: the day after the investment date (tomorrow)
+    const investDate = new Date();
+    const availableFrom = new Date(investDate.getFullYear(), investDate.getMonth(), investDate.getDate()+1, 0,0,0,0);
+    pending.availableFromISO = availableFrom.toISOString();
+    // also store in withdrawAvailability
+    currentUser.withdrawAvailability = currentUser.withdrawAvailability || [];
+    currentUser.withdrawAvailability.push({ amount: gain, availableFromISO: pending.availableFromISO });
+    // increase puntaje (example)
+    currentUser.puntaje = (currentUser.puntaje||0) + Math.round(pending.amount/50000);
+    // persist
+    updateUserStored(currentUser.username, ()=>currentUser);
+    refreshUI();
+    // clear file input
+    document.getElementById('invest-receipt').value = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+// simple small inline alert (used only for edge guidance)
+function alertSmall(msg){
+  const el = document.createElement('div'); el.className='card'; el.style.marginBottom='8px'; el.textContent = msg;
+  const panel = document.querySelector('.panel.active') || document.getElementById('panel-invest');
+  panel.prepend(el);
+  setTimeout(()=>el.remove(),2800);
+}
+
+// invest simulation
+document.getElementById('btn-sim').addEventListener('click', ()=>{
+  const amount = Number(document.getElementById('invest-amount').value||0);
+  alertSmall(`Simulación: invertir $${amount.toLocaleString()} • Ganancia estimada $${(amount*3).toLocaleString()}`);
+});
+
+// withdraw operations
+document.getElementById('btn-calc').addEventListener('click', ()=>{ if(!currentUser){ showPanel('panel-auth'); return;} buildQuickButtons(calculateAvailableNow()); });
+document.getElementById('btn-withdraw').addEventListener('click', ()=>{
+  if(!currentUser){ showPanel('panel-auth'); return; }
+  const amount = Number(document.getElementById('withdraw-amount').value||0);
+  const entidad = document.getElementById('withdraw-entity').value;
+  const availableNow = calculateAvailableNow();
+  if(!amount || amount<=0){ flashError('Ingrese un monto válido'); return; }
+  if(amount > availableNow){ flashError('Monto mayor al disponible para retirar ahora'); return; }
+  // reduce availability entries starting from oldest available
+  let remaining = amount;
+  currentUser.withdrawAvailability = currentUser.withdrawAvailability || [];
+  currentUser.withdrawAvailability.sort((a,b)=> new Date(a.availableFromISO) - new Date(b.availableFromISO));
+  for(let i=0;i<currentUser.withdrawAvailability.length && remaining>0;i++){
+    const item = currentUser.withdrawAvailability[i];
+    const availDate = new Date(item.availableFromISO);
+    if(availDate <= new Date()){
+      const take = Math.min(item.amount, remaining);
+      item.amount -= take;
+      remaining -= take;
+    }
+  }
+  // filter zeros
+  currentUser.withdrawAvailability = currentUser.withdrawAvailability.filter(it=>it.amount && it.amount>0);
+  // record withdraw
+  currentUser.history.withdraws = currentUser.history.withdraws || [];
+  currentUser.history.withdraws.push({ amount, entidad, date: new Date().toLocaleString() });
+  // sum totalRetired is derived in UI; we also subtract from saldo (since user removed funds)
+  currentUser.saldo = Math.max(0, (currentUser.saldo||0) - amount);
+  currentUser.puntaje = Math.max(0, (currentUser.puntaje||0) - Math.round(amount/100000));
+  updateUserStored(currentUser.username, ()=>currentUser);
+  refreshUI();
+  alertSmall('Retiro realizado');
+});
+
+// calculate available now
+function calculateAvailableNow(){
+  if(!currentUser) return 0;
+  const now = new Date();
+  let total=0;
+  (currentUser.withdrawAvailability || []).forEach(item=>{
+    if(new Date(item.availableFromISO) <= now) total += Number(item.amount||0);
+  });
+  return total;
+}
+
+// account actions
+document.getElementById('acc-save').addEventListener('click', ()=>{
+  if(!currentUser) return;
+  const newPin = (document.getElementById('acc-new-pin').value||'').trim();
+  if(!/^\d{4}$/.test(newPin)){ document.getElementById('acc-msg').textContent = 'PIN debe tener 4 números.'; return; }
+  currentUser.pin = newPin; updateUserStored(currentUser.username, ()=>currentUser);
+  document.getElementById('acc-msg').textContent = 'PIN actualizado.'; setTimeout(()=>document.getElementById('acc-msg').textContent='',2200);
+});
+document.getElementById('acc-logout').addEventListener('click', ()=>{
+  currentUser = null;
+  document.getElementById('bottomNav').style.display='none';
+  showPanel('panel-launch');
+});
+
+// flash error
+function flashError(msg){
+  const p = document.querySelector('.panel.active') || document.getElementById('panel-auth');
+  const e = document.createElement('div'); e.className='error'; e.textContent = msg;
+  p.querySelector('.card')?.prepend(e);
+  setTimeout(()=>e.remove(),3200);
+}
+
+// helpers: Enter key on inputs
+['reg-username','reg-pin','reg-email','reg-cedula'].forEach(id=>{
+  const el = document.getElementById(id); if(!el) return;
+  el.addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('reg-submit').click(); });
+});
+['login-username','login-pin'].forEach(id=>{
+  const el = document.getElementById(id); if(!el) return;
+  el.addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('login-submit').click(); });
+});
+
+// persist currentUser on unload
+window.addEventListener('beforeunload', ()=>{ if(currentUser) updateUserStored(currentUser.username, ()=>currentUser); });
+
+// small auto-remember
+(function tryAutoRemember(){ const r = localStorage.getItem(LS_REM); if(r && findUser(r)) performLoginRedirect(r); })();
+
+// optional demo seed (comment out if undesired)
+(function seedDemo(){ if(getUsers().length===0){ addUser({ username:'demo', pin:'1234', email:'demo@example.com', cedula:'123456789', entidad:'Bancolombia', saldo:500000, totalInvertido:200000, totalGanado:600000, puntaje:85, history:{invests:[{amount:200000,date:new Date().toLocaleString(),status:'paid',receiptName:null}], withdraws:[] }, withdrawAvailability:[] }); } })();
+
+</script>
+</body>
+</html>
